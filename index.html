@@ -1,213 +1,902 @@
 <!DOCTYPE html>
-<html lang="th"
+<html lang="th" class="dark">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ขี่ทิพย์ 110i - Multiplay & GPS Routing</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://cdn.tailwindcss.com"></script>
-<style>
-  body { margin: 0; padding: 0; overflow: hidden; background-color: #111; font-family: 'Inter', sans-serif; user-select: none; }
-  #app-root { position: fixed; inset: 0; width: 100%; height: 100vh; overflow: hidden; }
-  #map-rotator { position: fixed; left: 50%; top: 50%; width: 200vmax; height: 200vmax; margin-left: -100vmax; margin-top: -100vmax; z-index: 0; pointer-events: none; transform-origin: center center; will-change: transform; transition: transform 0.15s linear; }
-  #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
-  .leaflet-container { background: transparent !important; }
-  .hud-interactive { z-index: 50; }
-  .panel-blur { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.24); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4); }
-  .btn-active-press:active { transform: scale(0.95); }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ขี่ทิพย์ 110i — Multiplayer Lobby & Heading-Up Simulator</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #13202e;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    #app-root {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #map-rotator {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 200vmax;
+      height: 200vmax;
+      margin-left: -100vmax;
+      margin-top: -100vmax;
+      z-index: 0;
+      pointer-events: none;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    #bg-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, #2b4157 0%, #1d2f42 60%, #13202e 100%);
+    }
+
+    #fallbackCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      background: transparent;
+    }
+
+    .leaflet-container {
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+
+    #bike-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #bike-rotator {
+      position: relative;
+      width: 192px;
+      height: 192px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    #compassRing {
+      position: absolute;
+      inset: 0;
+      width: 192px;
+      height: 192px;
+      transform-origin: center center;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    #bikeModelWrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      will-change: transform;
+      transition: transform 0.08s ease-out;
+    }
+
+    .headlight-cone {
+      position: absolute;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 120px;
+      background: conic-gradient(from -32deg at 50% 100%, transparent 0deg, rgba(254, 240, 138, 0.36) 24deg, rgba(254, 240, 138, 0.5) 32deg, rgba(254, 240, 138, 0.36) 40deg, transparent 64deg);
+      border-radius: 50%;
+      filter: blur(5px);
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .hud-interactive {
+      z-index: 30;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-active-press:active {
+      transform: scale(0.95);
+    }
+
+    #hud-toast {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hud-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    #map.map-pick-active,
+    #map.map-pick-active .leaflet-container {
+      pointer-events: auto !important;
+      cursor: crosshair !important;
+    }
+
+    #destBeaconWrap {
+      position: absolute;
+      inset: 0;
+      width: 192px;
+      height: 192px;
+      transform-origin: center center;
+      pointer-events: none;
+      will-change: transform;
+      display: none;
+    }
+
+    #lobbyOverlay {
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(16px);
+      transition: opacity 0.3s ease;
+    }
+  </style>
 </head>
-<body class="text-white antialiased">
-
-<div id="app-root">
-  <div id="map-rotator">
-    <div id="map"></div>
-  </div>
-
-  <!-- แถบนำทาง & ค้นหาพิกัด -->
-  <div class="hud-interactive fixed top-4 right-4 left-4 flex flex-col md:flex-row items-center gap-2 p-3 panel-blur rounded-2xl max-w-lg mx-auto">
-    <input type="text" id="destinationInput" placeholder="ใส่พิกัด Lat, Lng เช่น 14.8818, 103.4936" class="w-full bg-slate-900/80 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition-colors" />
-    <button id="searchBtn" class="w-full md:w-auto bg-blue-600 hover:bg-blue-500 active:bg-blue-700 px-5 py-2.5 rounded-xl font-medium text-sm transition-all shadow-lg flex items-center justify-center gap-2">
-      <span>นำทาง</span>
-    </button>
-  </div>
-
-  <!-- HUD พื้นฐานสำหรับขับขี่ -->
-  <div class="hud-interactive fixed bottom-6 left-6 flex items-end gap-4 pointer-events-none">
-    <div class="panel-blur px-5 py-4 rounded-3xl backdrop-blur-xl border border-white/10 pointer-events-auto">
-      <div class="flex items-baseline gap-2">
-        <span id="speedVal" class="text-6xl font-extrabold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-slate-400">0</span>
-        <span class="text-sm font-semibold text-slate-400">KM/H</span>
-        <span id="gearVal" class="ml-4 text-4xl font-bold bg-slate-800/80 px-4 py-1.5 rounded-xl border border-slate-700">N</span>
+<body class="bg-[#13202e] text-[#f8fafc] overflow-hidden">
+  <!-- Multiplayer Room/Lobby Overlay -->
+  <div id="lobbyOverlay" class="fixed inset-0 flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 border border-sky-400/30 shadow-2xl flex flex-col gap-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-extrabold text-sm">
+          110i
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-white">เข้าห้องขี่ทิพย์ มัลติเพลเยอร์</h1>
+          <p class="text-xs text-slate-400">สร้างหรือเข้าร่วมห้องเพื่อขี่เวฟไปพร้อมกัน</p>
+        </div>
       </div>
-      <div class="mt-2 flex items-center gap-3">
-        <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">RPM</span>
-        <div class="w-48 h-2 bg-slate-800 rounded-full overflow-hidden">
-          <div id="rpmBar" class="h-full bg-gradient-to-r from-blue-500 via-emerald-400 to-red-500 transition-all duration-75" style="width: 0%;"></div>
+
+      <div class="flex flex-col gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">ชื่อเรียกผู้ขี่:</label>
+          <input id="playerNameInput" type="text" value="นายช่างสุรินทร์" placeholder="เช่น นายช่างสุรินทร์" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">รหัสห้อง / ชื่อห้อง (Room ID):</label>
+          <input id="roomNameInput" type="text" value="surin-lobby-01" placeholder="เช่น surin-lobby-01" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+
+      <button id="enterRoomBtn" type="button" class="w-full py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow-lg transition duration-150 cursor-pointer">
+        เข้าห้องและสตาร์ท
+      </button>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-700/60 pt-3">
+        <span>Firebase RTDB เชื่อมต่อแล้ว</span>
+        <span id="lobbyPlayersCount" class="text-emerald-400 font-semibold">รอเข้าห้อง...</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-root">
+    <!-- Layer 0 & 1: Overscaled Rotating Map Wrapper -->
+    <div id="map-rotator" aria-hidden="true">
+      <div id="bg-layer">
+        <canvas id="fallbackCanvas"></canvas>
+      </div>
+      <div id="map" aria-label="แผนที่"></div>
+    </div>
+
+    <!-- Layer 2: Centered 110i Motorcycle SVG -->
+    <div id="bike-layer" aria-hidden="true">
+      <div id="bike-rotator">
+        <svg id="compassRing" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="1.5" stroke-dasharray="6 6" />
+          <line x1="100" y1="22" x2="100" y2="30" stroke="rgba(56,189,248,0.85)" stroke-width="2" />
+          <text x="100" y="16" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="800">N</text>
+          <text x="100" y="196" text-anchor="middle" fill="rgba(148,163,184,0.6)" font-size="9" font-weight="700">S</text>
+          <text x="193" y="103" text-anchor="middle" fill="rgba(148,163,184,0.6)" font-size="9" font-weight="700">E</text>
+          <text x="7" y="103" text-anchor="middle" fill="rgba(148,163,184,0.6)" font-size="9" font-weight="700">W</text>
+        </svg>
+
+        <div id="destBeaconWrap" aria-hidden="true">
+          <div class="absolute -top-2 left-1/2 -translate-x-1/2 flex flex-col items-center">
+            <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[12px] border-b-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]"></div>
+          </div>
+        </div>
+
+        <div id="bikeGearBadge" class="absolute -top-6 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-900/90 text-amber-300 border border-amber-400/40 shadow z-10">N</div>
+
+        <div id="bikeModelWrap">
+          <div id="headlightCone" class="headlight-cone" style="opacity: 0.2;"></div>
+          <svg width="86" height="146" viewBox="0 0 86 146" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="37" y="16" width="12" height="24" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+            <rect x="35" y="102" width="16" height="28" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+            <path d="M51 74 L56 118 C56.5 121 53.5 122 52.5 119 L48 76 Z" fill="#94a3b8" stroke="#475569" stroke-width="1" />
+            <rect x="52" y="96" width="5" height="20" rx="2" fill="#cbd5e1" />
+            <line x1="25" y1="36" x2="11" y2="30" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+            <ellipse cx="9" cy="29" rx="5.5" ry="3.5" transform="rotate(-15 9 29)" fill="#38bdf8" stroke="#e2e8f0" stroke-width="1.2" />
+            <line x1="61" y1="36" x2="75" y2="30" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+            <ellipse cx="77" cy="29" rx="5.5" ry="3.5" transform="rotate(15 77 29)" fill="#38bdf8" stroke="#e2e8f0" stroke-width="1.2" />
+            <path d="M18 39 Q43 32 68 39" stroke="#1e293b" stroke-width="6" stroke-linecap="round" />
+            <rect x="14" y="36" width="10" height="5" rx="2" fill="#475569" />
+            <rect x="62" y="36" width="10" height="5" rx="2" fill="#475569" />
+            <path d="M43 22 C54 22 60 36 58 58 L56 108 C56 116 49 122 43 122 C37 122 30 116 30 108 L28 58 C26 36 32 22 43 22 Z" fill="#0284c7" stroke="#f8fafc" stroke-width="2" />
+            <path d="M43 25 C50 25 54 36 53 46 L33 46 C32 36 36 25 43 25 Z" fill="#e0f2fe" />
+            <rect x="37" y="25" width="12" height="6" rx="2.5" fill="#fef08a" stroke="#facc15" stroke-width="1" />
+            <rect x="36" y="48" width="14" height="20" rx="4" fill="#1e293b" />
+            <path d="M35 66 C35 62 51 62 51 66 L52 106 C52 112 34 112 34 106 Z" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+            <path d="M34 106 Q43 120 52 106" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="36" y="116" width="14" height="5" rx="2" fill="#f43f5e" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Banner -->
+    <div id="hud-toast" class="opacity-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900/90 text-sky-200 border border-sky-400/30 shadow-lg">
+      พร้อมออกตัว
+    </div>
+
+    <!-- Multiplayer HUD badge -->
+    <div id="roomBadgeWrap" class="fixed top-2.5 left-2.5 z-30 flex items-center gap-1.5 glass-panel rounded-full px-3 py-1">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span id="roomLabel" class="text-xs font-bold text-sky-300">ห้อง: surin-lobby-01</span>
+      <span id="playerRoomCount" class="text-[11px] font-mono text-slate-400">(0 คน)</span>
+    </div>
+
+    <!-- Layer 3A: Top Bar HUD -->
+    <header id="topBar" class="hud-interactive fixed top-2 right-2 glass-panel rounded-2xl px-2.5 py-1.5 flex flex-wrap items-center justify-end gap-1.5">
+      <div id="coordsLabel" class="text-[10px] font-mono text-slate-300">14.8818, 103.4936 • 000° N</div>
+      <span id="fpsBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-emerald-300 border border-slate-600">60 FPS</span>
+      <button id="viewModeBtn" type="button" class="px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-semibold bg-teal-500/20 text-teal-200 border border-teal-400/40 cursor-pointer">
+        มุมมอง: หัวรถขึ้น
+      </button>
+      <button id="resetBtn" type="button" class="px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 cursor-pointer">
+        รีเซ็ต
+      </button>
+    </header>
+
+    <!-- แถบใส่พิกัด GPS นำทาง (แสดงตลอดเวลา) -->
+    <div id="gpsNavBar" class="hud-interactive fixed top-14 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md glass-panel rounded-2xl p-1.5 flex items-center gap-1.5">
+      <input
+        type="text"
+        id="destinationInput"
+        placeholder="ใส่พิกัด Lat, Lng เช่น 14.8818, 103.4936"
+        class="flex-1 min-w-0 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400"
+      />
+      <button id="searchBtn" type="button" class="btn-active-press shrink-0 bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+        นำทาง
+      </button>
+      <button id="clearNavBtn" type="button" class="hidden btn-active-press shrink-0 bg-rose-500/80 hover:bg-rose-500 text-white font-bold text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+        ล้าง
+      </button>
+      <span id="navDistLabel" class="hidden shrink-0 text-[10px] font-mono font-bold text-amber-300 px-1.5">0 ม.</span>
+    </div>
+
+    <!-- Right Gear Cluster -->
+    <div id="gearCluster" class="hud-interactive fixed right-2.5 top-1/2 -translate-y-1/2 glass-panel rounded-2xl p-2 flex flex-col items-center gap-2">
+      <span class="text-[10px] font-bold text-slate-300">เกียร์</span>
+      <button id="gearUpBtn" type="button" class="btn-active-press w-12 h-12 rounded-xl bg-teal-500/25 hover:bg-teal-500/40 border border-teal-400/50 text-teal-200 flex flex-col items-center justify-center cursor-pointer">
+        <span class="text-lg font-extrabold">+</span>
+      </button>
+      <div id="floatingGearText" class="text-sm font-extrabold text-amber-300">N</div>
+      <button id="gearDownBtn" type="button" class="btn-active-press w-12 h-12 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-200 flex flex-col items-center justify-center cursor-pointer">
+        <span class="text-lg font-extrabold">-</span>
+      </button>
+    </div>
+
+    <!-- Steer Cluster -->
+    <div id="steerCluster" class="hud-interactive fixed bottom-2.5 left-2.5 glass-panel rounded-2xl p-1.5 flex items-center gap-1.5">
+      <button id="steerLeftBtn" type="button" class="btn-active-press w-14 h-14 rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-100 flex flex-col items-center justify-center cursor-pointer">
+        <span class="text-lg font-bold">←</span>
+      </button>
+      <button id="steerRightBtn" type="button" class="btn-active-press w-14 h-14 rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-100 flex flex-col items-center justify-center cursor-pointer">
+        <span class="text-lg font-bold">→</span>
+      </button>
+    </div>
+
+    <!-- Brake Cluster -->
+    <div id="brakeCluster" class="hud-interactive fixed bottom-2.5 right-2.5 glass-panel rounded-2xl p-1.5">
+      <button id="brakeBtn" type="button" class="btn-active-press w-16 h-14 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 flex flex-col items-center justify-center cursor-pointer">
+        <span class="text-xs font-extrabold">เบรก</span>
+      </button>
+    </div>
+
+    <!-- Bottom Dashboard -->
+    <div id="bottomWrap" class="hud-interactive fixed bottom-2.5 left-1/2 -translate-x-1/2 w-[calc(100%-220px)] min-w-[300px] max-w-4xl flex flex-col gap-1.5">
+      <div id="dashRow" class="glass-panel rounded-2xl px-2.5 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div class="flex flex-col items-center min-w-[44px]">
+            <span class="text-[9px] font-bold text-slate-400">KM/H</span>
+            <span id="speedVal" class="text-xl sm:text-2xl font-extrabold font-mono text-white">0</span>
+          </div>
+          <div class="flex flex-col items-center min-w-[34px] border-x border-slate-700/70 px-2">
+            <span class="text-[9px] font-bold text-slate-400">GEAR</span>
+            <span id="gearVal" class="text-xl sm:text-2xl font-extrabold text-amber-300">N</span>
+          </div>
+          <div class="flex flex-col min-w-[96px] sm:min-w-[120px]">
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-[9px] font-bold text-slate-400">RPM</span>
+              <span id="rpmVal" class="text-xs sm:text-sm font-extrabold font-mono text-sky-300">0</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700 mt-1">
+              <div id="rpmBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-[width] duration-75" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="engineToggleBtn" type="button" class="btn-active-press px-3 py-2 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center gap-1.5 cursor-pointer">
+            <span id="engineDot" class="w-2 h-2 rounded-full bg-slate-950"></span>
+            <span id="engineBtnText">สตาร์ท</span>
+          </button>
+          <div class="flex items-center gap-0.5 bg-slate-900/90 p-1 rounded-xl border border-slate-700">
+            <button type="button" data-gear="0" class="gear-pill px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 cursor-pointer">N</button>
+            <button type="button" data-gear="1" class="gear-pill px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">1</button>
+            <button type="button" data-gear="2" class="gear-pill px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">2</button>
+            <button type="button" data-gear="3" class="gear-pill px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">3</button>
+            <button type="button" data-gear="4" class="gear-pill px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">4</button>
+          </div>
+          <button id="throttleBtn" type="button" class="btn-active-press px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm border border-amber-300 shadow-lg cursor-pointer">
+            คันเร่ง W
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- คันเร่ง & เบรก -->
-  <div class="hud-interactive fixed bottom-6 right-6 flex items-center gap-4">
-    <button id="brakeBtn" class="bg-red-500/90 active:bg-red-600 px-8 py-5 rounded-2xl font-bold text-lg border border-red-400/40 shadow-xl shadow-red-900/20 btn-active-press">เบรก</button>
-    <button id="throttleBtn" class="bg-blue-600/90 active:bg-blue-700 px-12 py-5 rounded-2xl font-bold text-xl border border-blue-400/40 shadow-xl shadow-blue-600/30 btn-active-press">คันเร่ง W</button>
-  </div>
-</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-<script>
-  // สถานะตัวแปร
-  const state = {
-    lat: 14.8818,
-    lng: 103.4936,
-    heading: 0,
-    speed: 0,
-    maxSpeed: 110,
-    gear: 0,
-    throttle: false,
-    braking: false,
-    steerLeft: false,
-    steerRight: false,
-    mapPan: false,
-    mapPanTime: 0
-  };
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue, off, remove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
-  const map = L.map('map', {
-    zoomControl: false,
-    attributionControl: false,
-    fadeAnimation: false,
-    zoomAnimation: false
-  }).setView([state.lat, state.lng], 17);
+    const firebaseConfig = {
+      apiKey: "AIzaSyCrDE_3kuTBnWEBTHsuMWnupPeuuZUGcHI",
+      authDomain: "key-trip-dd29f.firebaseapp.com",
+      databaseURL: "https://key-trip-dd29f-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "key-trip-dd29f",
+      storageBucket: "key-trip-dd29f.firebasestorage.app",
+      messagingSenderId: "1021565610238",
+      appId: "1:1021565610238:web:07695789e2bdf5e5275daf"
+    };
 
-  L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 22 }).addTo(map);
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
 
-  // ไอคอนผู้เล่น
-  const playerIcon = L.divIcon({
-    className: 'player-icon',
-    html: `<div style="transform: rotate(0deg); transition: transform 0.1s linear;"><svg width="32" height="32" viewBox="0 0 24 24" fill="#3B82F6"><path d="M12 2L4 21L12 17L20 21L12 2Z"/></svg></div>`,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16]
-  });
+    const GEAR_MAX_SPEED = [0, 70, 130, 160, 195];
+    const IDLE_RPM = 1450;
+    const MAX_RPM = 10500;
+    const CUT_RPM = 9950;
 
-  const playerMarker = L.marker([state.lat, state.lng], { icon: playerIcon, zIndexOffset: 1000 }).addTo(map);
+    const state = {
+      roomName: "",
+      playerId: "player_" + Math.random().toString(36).substring(2, 9),
+      playerName: "นายช่างสุรินทร์",
+      joinedRoom: false,
+      otherMarkers: new Map(),
+      destLat: null,
+      destLng: null,
+      lat: 14.8818,
+      lng: 103.4936,
+      heading: 0,
+      headingUp: true,
+      leanDeg: 0,
+      speed: 0,
+      rpm: 0,
+      gear: 0,
+      engineOn: false,
+      throttleHeld: false,
+      brakeHeld: false,
+      steerLeft: false,
+      steerRight: false,
+      revLimiting: false,
+      lastTime: performance.now(),
+      lastMapPan: 0,
+      lastFirebaseSync: 0,
+      fpsFrames: 0,
+      fpsTimer: 0,
+      currentFps: 60
+    };
 
-  // Marker เป้าหมาย & เส้นทาง
-  let destinationMarker = null;
-  let polyline = null;
-  const routeColor = '#3B82F6';
+    const el = {
+      lobbyOverlay: document.getElementById('lobbyOverlay'),
+      playerNameInput: document.getElementById('playerNameInput'),
+      roomNameInput: document.getElementById('roomNameInput'),
+      enterRoomBtn: document.getElementById('enterRoomBtn'),
+      roomLabel: document.getElementById('roomLabel'),
+      playerRoomCount: document.getElementById('playerRoomCount'),
+      hudToast: document.getElementById('hud-toast'),
+      coordsLabel: document.getElementById('coordsLabel'),
+      fpsBadge: document.getElementById('fpsBadge'),
+      viewModeBtn: document.getElementById('viewModeBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      destinationInput: document.getElementById('destinationInput'),
+      searchBtn: document.getElementById('searchBtn'),
+      clearNavBtn: document.getElementById('clearNavBtn'),
+      navDistLabel: document.getElementById('navDistLabel'),
+      destBeaconWrap: document.getElementById('destBeaconWrap'),
+      engineToggleBtn: document.getElementById('engineToggleBtn'),
+      engineDot: document.getElementById('engineDot'),
+      engineBtnText: document.getElementById('engineBtnText'),
+      gearUpBtn: document.getElementById('gearUpBtn'),
+      gearDownBtn: document.getElementById('gearDownBtn'),
+      floatingGearText: document.getElementById('floatingGearText'),
+      steerLeftBtn: document.getElementById('steerLeftBtn'),
+      steerRightBtn: document.getElementById('steerRightBtn'),
+      brakeBtn: document.getElementById('brakeBtn'),
+      throttleBtn: document.getElementById('throttleBtn'),
+      speedVal: document.getElementById('speedVal'),
+      gearVal: document.getElementById('gearVal'),
+      rpmVal: document.getElementById('rpmVal'),
+      rpmBar: document.getElementById('rpmBar'),
+      map: document.getElementById('map'),
+      mapRotator: document.getElementById('map-rotator'),
+      compassRing: document.getElementById('compassRing'),
+      bikeGearBadge: document.getElementById('bikeGearBadge'),
+      bikeRotator: document.getElementById('bike-rotator'),
+      bikeModelWrap: document.getElementById('bikeModelWrap'),
+      headlightCone: document.getElementById('headlightCone')
+    };
 
-  // อัปเดต UI หน้าจอ
-  function updateUI() {
-    document.getElementById('speedVal').textContent = Math.round(state.speed);
-    document.getElementById('gearVal').textContent = state.gear === 0 ? 'N' : state.gear;
-    const rpmPercent = (Math.min(state.speed, state.maxSpeed) / state.maxSpeed) * 100;
-    document.getElementById('rpmBar').style.width = rpmPercent + '%';
-    if (playerMarker._icon) {
-      playerMarker._icon.querySelector('div').style.transform = `rotate(${state.heading}deg)`;
+    function showToast(m) {
+      if (!el.hudToast) return;
+      el.hudToast.textContent = m;
+      el.hudToast.style.opacity = '1';
+      setTimeout(() => { if (el.hudToast) el.hudToast.style.opacity = '0'; }, 2200);
     }
-  }
 
-  // ระบบค้นหาพิกัดและนำทาง
-  document.getElementById('searchBtn').addEventListener('click', () => {
-    const input = document.getElementById('destinationInput').value.trim();
-    const coords = input.split(',').map(c => parseFloat(c.trim()));
-
-    if (coords.length === 2 && !isNaN(coords[0]) && !isNaN(coords[1])) {
-      const destLat = coords[0];
-      const destLng = coords[1];
-
-      if (destinationMarker) map.removeLayer(destinationMarker);
-      if (polyline) map.removeLayer(polyline);
-
-      destinationMarker = L.marker([destLat, destLng], {
-        icon: L.icon({
-          iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png',
-          iconSize: [36, 36],
-          iconAnchor: [18, 36]
-        })
+    let map = null;
+    try {
+      map = L.map('map', {
+        center: [state.lat, state.lng],
+        zoom: 17,
+        zoomControl: false,
+        attributionControl: false,
+        dragging: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        tap: false
+      });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
       }).addTo(map);
+    } catch (_) {}
 
-      polyline = L.polyline([[state.lat, state.lng], [destLat, destLng]], {
-        color: routeColor,
-        weight: 6,
-        opacity: 0.8,
-        dashArray: '10, 15'
-      }).addTo(map);
+    // ระบบปักหมุดและเส้นทางนำทาง GPS
+    let destinationMarker = null;
+    let routePolyline = null;
 
-      map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
-    } else {
-      alert('กรุณาใส่พิกัดให้ถูกต้องด้วยรูปแบบ: ละติจูด, ลองจิจูด เช่น 14.8818, 103.4936');
-    }
-  });
-
-  // อัปเดตรอยเส้นทางนำทางขณะเคลื่อนที่
-  function updateRoute() {
-    if (polyline && destinationMarker) {
-      polyline.setLatLngs([[state.lat, state.lng], destinationMarker.getLatLng()]);
-    }
-  }
-
-  // จำลองฟิสิกส์การขับขี่
-  function tick() {
-    if (state.throttle && state.gear > 0) {
-      state.speed = Math.min(state.speed + 0.3, state.maxSpeed);
-    } else if (state.braking) {
-      state.speed = Math.max(state.speed - 0.8, 0);
-    } else {
-      state.speed = Math.max(state.speed - 0.1, 0);
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    if (state.speed > 0) {
-      const mPerSec = state.speed / 3.6;
-      const rad = (state.heading * Math.PI) / 180;
-      state.lat += (mPerSec * 0.05 * Math.cos(rad)) / 111320;
-      state.lng += (mPerSec * 0.05 * Math.sin(rad)) / (111320 * Math.cos((state.lat * Math.PI) / 180));
-
-      playerMarker.setLatLng([state.lat, state.lng]);
-      updateRoute();
+    function calcBearing(lat1, lon1, lat2, lon2) {
+      const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
     }
 
-    if (!state.mapPan) {
-      map.setView([state.lat, state.lng]);
+    function updateNavigation() {
+      if (state.destLat === null || state.destLng === null) return;
+
+      const dist = calcDistanceMeters(state.lat, state.lng, state.destLat, state.destLng);
+      el.navDistLabel.textContent = dist >= 1000 ? `${(dist / 1000).toFixed(2)} กม.` : `${Math.round(dist)} ม.`;
+
+      if (routePolyline) {
+        routePolyline.setLatLngs([[state.lat, state.lng], [state.destLat, state.destLng]]);
+      }
+
+      const bearing = calcBearing(state.lat, state.lng, state.destLat, state.destLng);
+      const relAngle = state.headingUp ? (bearing - state.heading + 360) % 360 : bearing;
+      el.destBeaconWrap.style.display = 'block';
+      el.destBeaconWrap.style.transform = `rotate(${relAngle}deg)`;
     }
 
-    updateUI();
+    el.searchBtn.addEventListener('click', () => {
+      const raw = el.destinationInput.value.trim();
+      const parts = raw.split(',').map(v => parseFloat(v.trim()));
+      if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) {
+        showToast('รูปแบบพิกัดไม่ถูกต้อง (เช่น 14.8818, 103.4936)');
+        return;
+      }
+
+      state.destLat = parts[0];
+      state.destLng = parts[1];
+
+      if (map) {
+        if (destinationMarker) map.removeLayer(destinationMarker);
+        if (routePolyline) map.removeLayer(routePolyline);
+
+        destinationMarker = L.marker([state.destLat, state.destLng], {
+          icon: L.divIcon({
+            className: 'dest-pin',
+            html: `<div style="width:22px;height:22px;border-radius:9999px;background:#f59e0b;border:3px solid #fff;box-shadow:0 0 12px rgba(245,158,11,0.9);"></div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+          })
+        }).addTo(map);
+
+        routePolyline = L.polyline([[state.lat, state.lng], [state.destLat, state.destLng]], {
+          color: '#fbbf24',
+          weight: 5,
+          opacity: 0.85,
+          dashArray: '10, 12'
+        }).addTo(map);
+      }
+
+      el.clearNavBtn.classList.remove('hidden');
+      el.navDistLabel.classList.remove('hidden');
+      updateNavigation();
+      el.destinationInput.blur();
+      showToast('ปักหมุดนำทางแล้ว! ดูลูกศรสีเหลืองรอบรถ');
+    });
+
+    el.clearNavBtn.addEventListener('click', () => {
+      state.destLat = null;
+      state.destLng = null;
+      if (destinationMarker && map) map.removeLayer(destinationMarker);
+      if (routePolyline && map) map.removeLayer(routePolyline);
+      destinationMarker = null;
+      routePolyline = null;
+      el.destinationInput.value = '';
+      el.clearNavBtn.classList.add('hidden');
+      el.navDistLabel.classList.add('hidden');
+      el.destBeaconWrap.style.display = 'none';
+      showToast('ล้างหมุดนำทางแล้ว');
+    });
+
+    function syncMultiplayer() {
+      if (!state.joinedRoom) return;
+      const now = performance.now();
+      if (now - state.lastFirebaseSync < 150) return;
+      state.lastFirebaseSync = now;
+
+      set(ref(db, `rooms/${state.roomName}/players/${state.playerId}`), {
+        name: state.playerName,
+        lat: Number(state.lat.toFixed(6)),
+        lng: Number(state.lng.toFixed(6)),
+        heading: Math.round(state.heading),
+        speed: Math.round(state.speed),
+        gear: state.gear,
+        updatedAt: Date.now()
+      }).catch(() => {});
+    }
+
+    function setupRoomListener() {
+      const roomRef = ref(db, `rooms/${state.roomName}/players`);
+      off(roomRef);
+
+      onValue(roomRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+          if (el.playerRoomCount) el.playerRoomCount.textContent = '(1 คน)';
+          return;
+        }
+
+        const keys = Object.keys(data);
+        if (el.playerRoomCount) el.playerRoomCount.textContent = `(${keys.length} คน)`;
+
+        keys.forEach((pid) => {
+          if (pid === state.playerId) return;
+          const p = data[pid];
+          if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number') return;
+
+          let marker = state.otherMarkers.get(pid);
+          const iconHtml = `
+            <div style="transform: rotate(${p.heading || 0}deg); display: flex; flex-direction: column; align-items: center;">
+              <span style="background: rgba(15, 23, 42, 0.9); color: #38bdf8; font-size: 10px; font-weight: bold; padding: 1px 6px; border-radius: 9999px; border: 1px solid rgba(56, 189, 248, 0.5); white-space: nowrap; margin-bottom: 2px;">
+                ${p.name || 'เพื่อนร่วมทริป'} (${p.speed || 0} กม./ชม.)
+              </span>
+              <div style="width: 24px; height: 24px; border-radius: 9999px; background: #0284c7; border: 3px solid #f8fafc; box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);"></div>
+            </div>`;
+
+          const customIcon = L.divIcon({
+            className: 'other-rider-icon',
+            html: iconHtml,
+            iconSize: [32, 40],
+            iconAnchor: [16, 20]
+          });
+
+          if (!marker && map) {
+            marker = L.marker([p.lat, p.lng], { icon: customIcon }).addTo(map);
+            state.otherMarkers.set(pid, marker);
+          } else if (marker) {
+            marker.setLatLng([p.lat, p.lng]);
+            marker.setIcon(customIcon);
+          }
+        });
+      });
+    }
+
+    el.enterRoomBtn.addEventListener('click', () => {
+      const pName = el.playerNameInput.value.trim();
+      const rName = el.roomNameInput.value.trim();
+      if (!pName || !rName) {
+        showToast('กรุณากรอกชื่อและชื่อห้อง');
+        return;
+      }
+      state.playerName = pName;
+      state.roomName = rName;
+      state.joinedRoom = true;
+
+      el.roomLabel.textContent = 'ห้อง: ' + rName;
+      if (el.lobbyOverlay) el.lobbyOverlay.style.opacity = '0';
+      setTimeout(() => { if (el.lobbyOverlay) el.lobbyOverlay.style.display = 'none'; }, 300);
+
+      state.engineOn = true;
+      state.rpm = IDLE_RPM;
+      syncEngineUI();
+      setupRoomListener();
+      showToast('เข้าห้องแล้ว! บิดได้เลย');
+    });
+
+    function toggleEngine() {
+      state.engineOn = !state.engineOn;
+      state.rpm = state.engineOn ? IDLE_RPM : 0;
+      syncEngineUI();
+    }
+
+    function syncEngineUI() {
+      if (state.engineOn) {
+        el.engineBtnText.textContent = 'ดับเครื่อง';
+        el.engineToggleBtn.className = 'btn-active-press px-3 py-2 rounded-xl font-bold text-xs bg-rose-500 hover:bg-rose-400 text-white flex items-center gap-1.5 cursor-pointer';
+        el.engineDot.className = 'w-2 h-2 rounded-full bg-white';
+        if (el.headlightCone) el.headlightCone.style.opacity = '0.9';
+      } else {
+        el.engineBtnText.textContent = 'สตาร์ท';
+        el.engineToggleBtn.className = 'btn-active-press px-3 py-2 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center gap-1.5 cursor-pointer';
+        el.engineDot.className = 'w-2 h-2 rounded-full bg-slate-950';
+        if (el.headlightCone) el.headlightCone.style.opacity = '0.2';
+      }
+    }
+
+    function syncGearUI() {
+      const label = state.gear === 0 ? 'N' : String(state.gear);
+      el.gearVal.textContent = label;
+      el.bikeGearBadge.textContent = label;
+      el.floatingGearText.textContent = label;
+
+      document.querySelectorAll('.gear-pill').forEach((btn) => {
+        const g = Number(btn.getAttribute('data-gear'));
+        btn.className = (g === state.gear)
+          ? 'gear-pill px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 cursor-pointer'
+          : 'gear-pill px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer';
+      });
+    }
+
+    el.viewModeBtn.addEventListener('click', () => {
+      state.headingUp = !state.headingUp;
+      el.viewModeBtn.textContent = state.headingUp ? 'มุมมอง: หัวรถขึ้น' : 'มุมมอง: เหนือขึ้น';
+      updateNavigation();
+    });
+
+    el.resetBtn.addEventListener('click', () => {
+      state.lat = 14.8818;
+      state.lng = 103.4936;
+      state.heading = 0;
+      state.speed = 0;
+      if (map) map.setView([14.8818, 103.4936], 17);
+      updateNavigation();
+    });
+
+    el.engineToggleBtn.addEventListener('click', toggleEngine);
+
+    el.gearUpBtn.addEventListener('click', () => {
+      if (state.gear < 4) {
+        state.gear++;
+        syncGearUI();
+      }
+    });
+
+    el.gearDownBtn.addEventListener('click', () => {
+      if (state.gear > 0) {
+        state.gear--;
+        syncGearUI();
+      }
+    });
+
+    document.querySelectorAll('.gear-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.gear = Number(btn.getAttribute('data-gear'));
+        syncGearUI();
+      });
+    });
+
+    el.throttleBtn.addEventListener('pointerdown', () => state.throttleHeld = true);
+    el.throttleBtn.addEventListener('pointerup', () => state.throttleHeld = false);
+    el.throttleBtn.addEventListener('pointerleave', () => state.throttleHeld = false);
+    el.brakeBtn.addEventListener('pointerdown', () => state.brakeHeld = true);
+    el.brakeBtn.addEventListener('pointerup', () => state.brakeHeld = false);
+    el.brakeBtn.addEventListener('pointerleave', () => state.brakeHeld = false);
+    el.steerLeftBtn.addEventListener('pointerdown', () => state.steerLeft = true);
+    el.steerLeftBtn.addEventListener('pointerup', () => state.steerLeft = false);
+    el.steerLeftBtn.addEventListener('pointerleave', () => state.steerLeft = false);
+    el.steerRightBtn.addEventListener('pointerdown', () => state.steerRight = true);
+    el.steerRightBtn.addEventListener('pointerup', () => state.steerRight = false);
+    el.steerRightBtn.addEventListener('pointerleave', () => state.steerRight = false);
+
+    window.addEventListener('keydown', (e) => {
+      // ป้องกันไม่ให้ตอนพิมพ์พิกัดในช่อง input แล้วรถขยับเอง
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'w') state.throttleHeld = true;
+      if (k === 's') state.brakeHeld = true;
+      if (k === 'a') state.steerLeft = true;
+      if (k === 'd') state.steerRight = true;
+      if (k === 'e' && state.gear < 4) { state.gear++; syncGearUI(); }
+      if (k === 'q' && state.gear > 0) { state.gear--; syncGearUI(); }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w') state.throttleHeld = false;
+      if (k === 's') state.brakeHeld = false;
+      if (k === 'a') state.steerLeft = false;
+      if (k === 'd') state.steerRight = false;
+    });
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      // FPS Counter
+      state.fpsFrames++;
+      state.fpsTimer += dt;
+      if (state.fpsTimer >= 0.5) {
+        state.currentFps = Math.round(state.fpsFrames / state.fpsTimer);
+        el.fpsBadge.textContent = `${state.currentFps} FPS`;
+        state.fpsFrames = 0;
+        state.fpsTimer = 0;
+      }
+
+      const turnRate = 55 * dt;
+      if (state.steerLeft) state.heading = (state.heading - turnRate + 360) % 360;
+      if (state.steerRight) state.heading = (state.heading + turnRate) % 360;
+
+      // Speed & RPM physics
+      const maxSpd = GEAR_MAX_SPEED[state.gear] || 0;
+      if (state.engineOn && state.throttleHeld) {
+        if (state.gear === 0) {
+          state.rpm = Math.min(MAX_RPM, state.rpm + 9500 * dt);
+        } else if (state.speed < maxSpd) {
+          state.speed = Math.min(maxSpd, state.speed + 28 * dt);
+        }
+      } else if (state.brakeHeld) {
+        state.speed = Math.max(0, state.speed - 65 * dt);
+      } else {
+        state.speed = Math.max(0, state.speed - 22 * dt);
+      }
+
+      if (state.engineOn) {
+        if (state.gear > 0) {
+          const targetRpm = IDLE_RPM + (state.speed / Math.max(1, maxSpd)) * (CUT_RPM - IDLE_RPM);
+          state.rpm += (targetRpm - state.rpm) * Math.min(1, 10 * dt);
+        } else if (!state.throttleHeld) {
+          state.rpm += (IDLE_RPM - state.rpm) * Math.min(1, 8 * dt);
+        }
+      } else {
+        state.rpm = Math.max(0, state.rpm - 5000 * dt);
+      }
+
+      if (state.speed > 0.1) {
+        const mPerSec = state.speed / 3.6;
+        const rad = (state.heading * Math.PI) / 180;
+        state.lat += (mPerSec * dt * Math.cos(rad)) / 111320;
+        state.lng += (mPerSec * dt * Math.sin(rad)) / (111320 * Math.cos((state.lat * Math.PI) / 180));
+
+        if (map && now - state.lastMapPan > 80) {
+          map.panTo([state.lat, state.lng], { animate: false });
+          state.lastMapPan = now;
+        }
+        syncMultiplayer();
+      }
+
+      updateNavigation();
+
+      if (state.headingUp) {
+        if (el.mapRotator) el.mapRotator.style.transform = `rotate(${-state.heading}deg)`;
+        if (el.compassRing) el.compassRing.style.transform = `rotate(${-state.heading}deg)`;
+      } else {
+        if (el.mapRotator) el.mapRotator.style.transform = 'rotate(0deg)';
+        if (el.compassRing) el.compassRing.style.transform = 'rotate(0deg)';
+      }
+
+      el.speedVal.textContent = Math.round(state.speed);
+      el.rpmVal.textContent = Math.round(state.rpm);
+      el.rpmBar.style.width = `${Math.min(100, (state.rpm / MAX_RPM) * 100)}%`;
+
+      const hInt = Math.round(state.heading) % 360;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      el.coordsLabel.textContent = `${state.lat.toFixed(4)}, ${state.lng.toFixed(4)} • ${String(hInt).padStart(3, '0')}° ${dirs[Math.round(hInt / 45) % 8]}`;
+
+      requestAnimationFrame(tick);
+    }
+
     requestAnimationFrame(tick);
-  }
-
-  // ควบคุมผ่านปุ่มบนหน้าจอ
-  document.getElementById('throttleBtn').addEventListener('mousedown', () => state.throttle = true);
-  document.getElementById('throttleBtn').addEventListener('mouseup', () => state.throttle = false);
-  document.getElementById('throttleBtn').addEventListener('touchstart', (e) => { e.preventDefault(); state.throttle = true; });
-  document.getElementById('throttleBtn').addEventListener('touchend', (e) => { e.preventDefault(); state.throttle = false; });
-
-  document.getElementById('brakeBtn').addEventListener('mousedown', () => state.braking = true);
-  document.getElementById('brakeBtn').addEventListener('mouseup', () => state.braking = false);
-  document.getElementById('brakeBtn').addEventListener('touchstart', (e) => { e.preventDefault(); state.braking = true; });
-  document.getElementById('brakeBtn').addEventListener('touchend', (e) => { e.preventDefault(); state.braking = false; });
-
-  // รองรับคีย์บอร์ด
-  window.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 'w') state.throttle = true;
-    if (e.key.toLowerCase() === 's') state.braking = true;
-    if (e.key.toLowerCase() === 'a') state.heading = (state.heading - 5) % 360;
-    if (e.key.toLowerCase() === 'd') state.heading = (state.heading + 5) % 360;
-    if (e.key === '1') state.gear = 1;
-    if (e.key === '2') state.gear = 2;
-    if (e.key === 'n' || e.key === 'N') state.gear = 0;
-  });
-
-  window.addEventListener('keyup', (e) => {
-    if (e.key.toLowerCase() === 'w') state.throttle = false;
-    if (e.key.toLowerCase() === 's') state.braking = false;
-  });
-
-  requestAnimationFrame(tick);
-</script>
+  </script>
 </body>
 </html>
